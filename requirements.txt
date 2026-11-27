@@ -1,0 +1,14 @@
+# call-transcribe — CPU 版
+# Python 3.10〜3.13 推奨
+# GPU を使う場合は requirements-gpu-cuda.txt（NVIDIA）か
+# requirements-gpu-directml.txt（AMD・Intel）を使う。
+# CPU 版 torch は先に入れておく:
+#   pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+
+faster-whisper>=1.0.0
+# faster-whisper 1.2.1 は av 14 以降で TypeError になるため 13.1.0 に固定する
+av==13.1.0
+# pyannote.audio 3.x は torchaudio 2.2 以降で動かないため 4.x を使う
+pyannote.audio>=4.0.1
+torch>=2.4
+torchaudio>=2.4

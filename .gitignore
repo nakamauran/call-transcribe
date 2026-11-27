@@ -1,0 +1,25 @@
+# 仮想環境
+.venv/
+.venv-*/
+
+# ビルド成果物
+build/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 文字起こしの入出力（録音や結果を誤ってコミットしないため）
+*.txt
+*.json
+*.mp3
+*.wav
+*.m4a
+*.ogg
+*.flac
+*.mp4
+!requirements*.txt
+!tests/test-dialogue.txt
+!tests/test-call.mp3
