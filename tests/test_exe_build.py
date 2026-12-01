@@ -42,6 +42,8 @@ def test_build_scripts_exist():
     ps1 = (ROOT / "build_exe.ps1").read_text(encoding="utf-8-sig")
     assert "pyinstaller" in ps1
     assert ".venv-build" in ps1
+    assert ".venv-build-directml" in ps1
+    assert '@("3.12", "3.11", "3.10")' in ps1
     assert "call-transcribe.spec" in ps1
 
 

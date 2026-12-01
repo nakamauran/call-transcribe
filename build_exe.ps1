@@ -26,16 +26,18 @@ if ($Provider -ne "") {
 }
 Write-Host "プロバイダ: $Provider"
 
-# Python を探す（3.13 を優先）
-$candidates = @(
-    @{ Cmd = "py"; Args = @("-3.13") },
-    @{ Cmd = "py"; Args = @("-3.14") },
-    @{ Cmd = "py"; Args = @("-3.12") },
-    @{ Cmd = "py"; Args = @("-3.11") },
-    @{ Cmd = "py"; Args = @("-3.10") },
-    @{ Cmd = "python"; Args = @() },
-    @{ Cmd = "py"; Args = @() }
-)
+# DirectML の wheel は Python 3.12 まで。ほかの provider は新しい版を優先する。
+$pythonVersions = if ($Provider -eq "directml") {
+    @("3.12", "3.11", "3.10")
+} else {
+    @("3.13", "3.14", "3.12", "3.11", "3.10")
+}
+$candidates = @()
+foreach ($version in $pythonVersions) {
+    $candidates += @{ Cmd = "py"; Args = @("-$version") }
+}
+$candidates += @{ Cmd = "python"; Args = @() }
+$candidates += @{ Cmd = "py"; Args = @() }
 $py = $null
 $pyArgs = @()
 foreach ($c in $candidates) {
@@ -43,7 +45,7 @@ foreach ($c in $candidates) {
         $ver = & $c.Cmd @($c.Args) --version 2>$null
         if ($ver -match "^Python 3\.(\d+)\.(\d+)") {
             $minor = [int]$Matches[1]
-            if ($minor -ge 10 -and $minor -le 14) {
+            if ($minor -ge 10 -and $minor -le 14 -and ($Provider -ne "directml" -or $minor -le 12)) {
                 $py = $c.Cmd
                 $pyArgs = $c.Args
                 Write-Host "Python: $ver"
@@ -53,14 +55,18 @@ foreach ($c in $candidates) {
     } catch { }
 }
 if (-not $py) {
+    if ($Provider -eq "directml") {
+        Stop-WithError "DirectML 版には Python 3.10〜3.12 が必要です。"
+    }
     Stop-WithError "Python 3.10〜3.14 が見つかりません。https://www.python.org/ から Python 3.13 をインストールしてください。"
 }
 
-if (-not (Test-Path ".venv-build")) {
-    Write-Host "仮想環境 .venv-build を作成しています..."
-    & $py @pyArgs -m venv .venv-build
+$buildVenv = if ($Provider -eq "directml") { ".venv-build-directml" } else { ".venv-build" }
+if (-not (Test-Path $buildVenv)) {
+    Write-Host "仮想環境 $buildVenv を作成しています..."
+    & $py @pyArgs -m venv $buildVenv
 }
-& ".\.venv-build\Scripts\Activate.ps1"
+& ".\$buildVenv\Scripts\Activate.ps1"
 
 python -m pip install --upgrade pip
 $reqFile = switch ($Provider) {

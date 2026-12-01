@@ -1,13 +1,17 @@
 # call-transcribe — GPU（DirectML / AMD・Intel・NVIDIA 共通）版
 # faster-whisper は DirectML に対応していないため、文字起こしは
 # openai-whisper + torch-directml を使う。
-# Python 3.13 推奨（torch-directml は 3.14 に未対応の場合がある）。
+# torch-directml 0.2.5.dev240914 は Python 3.12 と torch 2.4.1 に対応。
+# pyannote.audio 4.x は torch >=2.8 を要求し torch-directml と共存できないため、
+# DirectML 版では 3.3.2 と speaker-diarization-3.1 を使う。
 
-torch>=2.4
-torchaudio>=2.4
-torch-directml
+--extra-index-url https://pypi.org/simple
+
+torch==2.4.1
+torchaudio==2.4.1
+torch-directml==0.2.5.dev240914
 openai-whisper>=20240930
 # DirectML が使えないときの CPU 用
 faster-whisper>=1.0.0
 av==13.1.0
-pyannote.audio>=4.0.1
+pyannote.audio==3.3.2

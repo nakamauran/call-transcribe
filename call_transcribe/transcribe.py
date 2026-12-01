@@ -41,6 +41,7 @@ import time
 import traceback
 import warnings
 from dataclasses import dataclass, field
+from importlib.metadata import version
 from pathlib import Path
 
 # 結果に影響しない警告を抑える。torch / pyannote の import より先に設定する。
@@ -56,6 +57,7 @@ from . import devices as devices_mod
 
 DEFAULT_MODEL = "large-v3"
 DEFAULT_DIARIZATION_MODEL = "pyannote/speaker-diarization-community-1"
+LEGACY_DIARIZATION_MODEL = "pyannote/speaker-diarization-3.1"
 
 # 同じ話者でもこの秒数以上あいたら段落を分ける
 SAME_SPEAKER_GAP_SEC = 1.5
@@ -291,20 +293,27 @@ def transcribe_audio(
 
 
 def _load_diarization_pipeline(hf_token: str | None):
-    """pyannote community-1 を読み込む。pyannote 4.x / 3.x 両対応。"""
+    """インストール済み pyannote に対応する話者分離モデルを読み込む。"""
     from pyannote.audio import Pipeline
 
+    model_name = _diarization_model_name()
     kwargs: dict = {}
     if hf_token:
         kwargs["token"] = hf_token
     try:
-        return Pipeline.from_pretrained(DEFAULT_DIARIZATION_MODEL, **kwargs)
+        return Pipeline.from_pretrained(model_name, **kwargs)
     except TypeError:
         # 古い pyannote は use_auth_token を使う
         kwargs.pop("token", None)
         if hf_token:
             kwargs["use_auth_token"] = hf_token
-        return Pipeline.from_pretrained(DEFAULT_DIARIZATION_MODEL, **kwargs)
+        return Pipeline.from_pretrained(model_name, **kwargs)
+
+
+def _diarization_model_name() -> str:
+    """pyannote 4 は community-1、DirectML 互換の 3.x は legacy 3.1 を使う。"""
+    major = int(version("pyannote-audio").split(".", 1)[0])
+    return DEFAULT_DIARIZATION_MODEL if major >= 4 else LEGACY_DIARIZATION_MODEL
 
 
 def diarize_audio(
@@ -318,7 +327,7 @@ def diarize_audio(
 ) -> list[tuple[float, float, str]]:
     """話者分離する。[(開始秒, 終了秒, 話者ラベル)] を返す。device は cpu / cuda / directml。"""
     log = log_fn or _default_log
-    log(f"話者分離モデルを読み込みます: {DEFAULT_DIARIZATION_MODEL} (device={device})")
+    log(f"話者分離モデルを読み込みます: {_diarization_model_name()} (device={device})")
     pipeline = _load_diarization_pipeline(hf_token)
     try:
         torch_device = devices_mod.torch_device_for(device)
@@ -518,7 +527,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--diarize-device",
         default="auto",
         choices=["auto", "cpu", "cuda", "directml"],
-        help="話者分離のデバイス。既定は auto（文字起こしと同じデバイス）",
+        help="話者分離のデバイス。既定は auto（DirectML 文字起こし時は CPU）",
     )
     p.add_argument(
         "--hf-token",
@@ -556,7 +565,12 @@ def run_transcription(
         _log(f"注意: {note}")
     _log(f"使うデバイス: {devices_mod.DEVICE_LABELS.get(device, device)}")
     if diarize_device_requested == "auto":
-        diarize_device = device
+        # DirectML は Whisper 用。pyannote の DirectML 対応は不完全なため CPU を使う。
+        diarize_device = (
+            devices_mod.DEVICE_CPU
+            if device == devices_mod.DEVICE_DIRECTML
+            else device
+        )
     else:
         diarize_device, dnote = devices_mod.resolve_device(diarize_device_requested, log=_log)
         if dnote:
