@@ -10,7 +10,8 @@ GUI 版と CLI 版があり、CUDA / DirectML / CPU で動く。
 
 - 文字起こし: faster-whisper `large-v3`（CUDA / CPU。日本語固定、beam_size=5、VAD あり、単語タイムスタンプ付き）
   - DirectML（AMD・Intel）では openai-whisper + torch-directml を使う（faster-whisper が DirectML に非対応のため）
-- 話者分離: pyannote.audio `speaker-diarization-community-1`（pyannote.audio 4.x）
+- 話者分離: pyannote.audio 4.x は `speaker-diarization-community-1`、DirectML 用の 3.3.2 は `speaker-diarization-3.1`
+- DirectML は文字起こしのみ GPU を使い、話者分離は CPU で実行する（pyannote 4.x と torch-directml は PyTorch 要件が競合するため）
 - 出力: 話者ごと・時刻付きのテキスト
 
 ```text
@@ -39,10 +40,12 @@ winget install Gyan.FFmpeg
 
 ### 2. GPU に合わせてセットアップする
 
+DirectML 版は現在 Python 3.12 専用です。CUDA / CPU 版は Python 3.13 を推奨します。
+
 | GPU | スクリプト | 内容 |
 | --- | --- | --- |
 | NVIDIA | `setup-gpu-cuda.bat` | torch (cu128) + faster-whisper + pyannote |
-| AMD・Intel（NVIDIA でも可） | `setup-gpu-directml.bat` | torch-directml + openai-whisper + faster-whisper + pyannote |
+| AMD・Intel（NVIDIA でも可） | `setup-gpu-directml.bat` | Python 3.12、torch-directml + openai-whisper + faster-whisper + pyannote |
 | GPU なし | `setup.bat` | torch (CPU) + faster-whisper + pyannote |
 
 ```powershell
@@ -58,7 +61,8 @@ python diagnose.py
 話者分離を使う場合だけ必要。
 
 1. https://huggingface.co/join でアカウントを作る
-2. https://huggingface.co/pyannote/speaker-diarization-community-1 で利用条件に同意する
+2. CUDA / CPU 版では https://huggingface.co/pyannote/speaker-diarization-community-1、
+   DirectML 版では https://huggingface.co/pyannote/speaker-diarization-3.1 の利用条件に同意する
 3. https://huggingface.co/settings/tokens で Read トークンを作る
 4. トークンを GUI で保存するか、環境変数に入れる
 
@@ -117,7 +121,7 @@ HF トークンの優先順位: `--hf-token` 引数 > `HF_TOKEN` 環境変数 > 
 
 - `build_exe.bat [cuda|directml|cpu]` でも同じ。
 - 出力は `dist\call-transcribe\call-transcribe.exe`。フォルダごと使うこと（exe 単体では動かない）。
-- ビルド用の仮想環境は `.venv-build` として別に作る。
+- ビルド用の仮想環境は通常 `.venv-build`、DirectML 版は Python 3.12 用の `.venv-build-directml` として別に作る。
 - モデルと ffmpeg は同梱しない。モデルは初回起動時にダウンロードされる。
 - 署名なしの exe のため、SmartScreen に警告される場合がある。
 
@@ -132,6 +136,7 @@ HF トークンの優先順位: `--hf-token` 引数 > `HF_TOKEN` 環境変数 > 
 - 話者ラベル（話者A / 話者B）はファイルごとに振り直す。
 - 重なった発話や雑音が多い部分では、話者の割り当てがずれることがある。
 - DirectML 経路（openai-whisper）は faster-whisper と VAD・beam の挙動が少し違うため、結果は完全には一致しない。
+- DirectML 版の話者分離は旧 `speaker-diarization-3.1` を使い、CPU で実行する。
 
 ## トラブルシューティング
 

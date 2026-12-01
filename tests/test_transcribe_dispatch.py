@@ -43,6 +43,43 @@ def test_cli_accepts_directml_device():
     assert args.diarize_device == "directml"
 
 
+def test_directml_uses_legacy_diarization_model(monkeypatch):
+    monkeypatch.setattr(transcribe, "version", lambda _: "3.3.2")
+    assert transcribe._diarization_model_name() == "pyannote/speaker-diarization-3.1"
+
+
+def test_pyannote_four_uses_community_model(monkeypatch):
+    monkeypatch.setattr(transcribe, "version", lambda _: "4.1.1")
+    assert transcribe._diarization_model_name() == "pyannote/speaker-diarization-community-1"
+
+
+def test_directml_defaults_diarization_to_cpu(tmp_path, monkeypatch):
+    monkeypatch.setattr(transcribe.devices_mod, "cuda_available", lambda: False)
+    monkeypatch.setattr(transcribe.devices_mod, "directml_available", lambda: True)
+    monkeypatch.setattr(
+        transcribe,
+        "transcribe_audio",
+        lambda *args, **kwargs: [transcribe.Segment(0.0, 1.0, "test")],
+    )
+    diarization_options = {}
+
+    def fake_diarize(*args, **kwargs):
+        diarization_options.update(kwargs)
+        return []
+
+    monkeypatch.setattr(transcribe, "diarize_audio", fake_diarize)
+    monkeypatch.setattr(transcribe, "write_txt", lambda *args, **kwargs: None)
+    result = transcribe.run_transcription(
+        audio_path=tmp_path / "input.mp3",
+        output_path=tmp_path / "output.txt",
+        device_requested="directml",
+        log_fn=lambda _: None,
+    )
+
+    assert result == 0
+    assert diarization_options["device"] == "cpu"
+
+
 def test_hf_token_priority_cli_over_saved(tmp_path, monkeypatch):
     from call_transcribe import config
 
